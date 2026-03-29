@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ESP32 Thermal Cam</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { background: #111; color: white; text-align: center; font-family: sans-serif; }
+        canvas { 
+            border: 2px solid #555; 
+            margin-top: 20px;
+            width: 100%;
+            max-width: 640px; 
+            image-rendering: pixelated; /* Keeps it sharp */
+        }
+    </style>
+</head>
+<body>
+    <h2>Thermal Feed</h2>
+    <canvas id="thermalCanvas" width="32" height="24"></canvas>
+    <p>Min: <span id="minTemp">--</span>°C | Max: <span id="maxTemp">--</span>°C</p>
+
+    <script>
+        const socket = io();
+        const canvas = document.getElementById('thermalCanvas');
+        const ctx = canvas.getContext('2d');
+        const width = 32;
+        const height = 24;
+
+        // Simple Heatmap Color Function (Blue -> Green -> Red)
+        function getColor(temp, min, max) {
+            // Normalize temp to 0.0 - 1.0 range
+            let val = (temp - min) / (max - min);
+            val = Math.max(0, Math.min(1, val)); // Clamp
+
+            // Calculate RGB
+            let r = Math.floor(255 * val);
+            let b = Math.floor(255 * (1 - val));
+            let g = Math.floor(255 * (1 - Math.abs(val - 0.5) * 2));
+            
+            return `rgb(${r},${g},${b})`;
+        }
+
+        socket.on('thermal_data', function(msg) {
+            const data = msg.data;
+            
+            // Find Range for Dynamic Scaling
+            let min = Math.min(...data);
+            let max = Math.max(...data);
+            document.getElementById('minTemp').innerText = min.toFixed(1);
+            document.getElementById('maxTemp').innerText = max.toFixed(1);
+
+            // Draw Rectangles
+            for (let i = 0; i < data.length; i++) {
+                let x = i % width;
+                let y = Math.floor(i / width);
+                
+                ctx.fillStyle = getColor(data[i], min, max);
+                ctx.fillRect(x, y, 1, 1);
+            }
+        });
+    </script>
+</body>
+</html>
